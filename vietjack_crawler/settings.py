@@ -1,0 +1,28 @@
+BOT_NAME = "vietjack_crawler"
+
+SPIDER_MODULES = ["vietjack_crawler.spiders"]
+NEWSPIDER_MODULE = "vietjack_crawler.spiders"
+
+USER_AGENT = "ResearchCrawler/0.1 (+contact: your_email@example.com)"
+
+ROBOTSTXT_OBEY = True
+COOKIES_ENABLED = False
+DOWNLOAD_DELAY = 2
+DOWNLOAD_TIMEOUT = 20
+CONCURRENT_REQUESTS = 4
+CONCURRENT_REQUESTS_PER_DOMAIN = 2
+RETRY_TIMES = 2
+
+AUTOTHROTTLE_ENABLED = True
+AUTOTHROTTLE_START_DELAY = 2
+AUTOTHROTTLE_MAX_DELAY = 12
+AUTOTHROTTLE_TARGET_CONCURRENCY = 1.0
+
+ITEM_PIPELINES = {
+    "vietjack_crawler.pipelines.RawHtmlPipeline": 300,
+}
+
+LOG_LEVEL = "INFO"
+TELNETCONSOLE_ENABLED = False
+REQUEST_FINGERPRINTER_IMPLEMENTATION = "2.7"
+TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"

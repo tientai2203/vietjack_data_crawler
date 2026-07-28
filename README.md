@@ -1,8 +1,18 @@
-# VietJack Raw HTML Crawler
+# VietJack Long Text Raw HTML Crawler
 
-Scrapy project for crawling public raw HTML pages from `https://vietjack.com/`. The crawler is scoped to `vietjack.com`, obeys robots.txt, skips media/static/login URLs, and writes gzip JSONL files that can resume without duplicate `canonical_url` records.
+Scrapy project for crawling public long, meaningful HTML pages from `https://vietjack.com/`.
 
-## 1. Setup after clone
+The project keeps one spider only:
+
+```text
+vietjack_long_text_all_subjects
+```
+
+It crawls across subjects and grades, follows VietJack subject hubs, and only writes pages that look like full explanation/theory/summary/analysis content. Hub pages, index pages, static files, login/app pages, exam pages, quiz pages, and short link-list pages are skipped from output.
+
+Output is raw HTML only. No text extraction fields are added to the saved records.
+
+## 1. Setup After Clone
 
 Requires Python 3.10+.
 
@@ -20,61 +30,74 @@ Check Scrapy can load the project:
 .venv/bin/scrapy list
 ```
 
-Expected spiders:
+Expected output:
 
 ```text
-vietjack_long_text
-vietjack_qa
-vietjack_raw
+vietjack_long_text_all_subjects
 ```
 
-## 2. Crawl data
+## 2. Run Crawl
 
-Run a small test first:
+Small smoke test:
 
 ```bash
-.venv/bin/scrapy crawl vietjack_long_text -a max_pages=20
-.venv/bin/scrapy crawl vietjack_qa -a max_pages=20
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
+  -a max_pages=20 \
+  -a output=data/raw/vietjack_long_text_all_subjects.jsonl.gz
 ```
 
-Run larger crawls:
+Larger crawl:
 
 ```bash
-.venv/bin/scrapy crawl vietjack_long_text -a max_pages=50000
-.venv/bin/scrapy crawl vietjack_qa -a max_pages=50000
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
+  -a max_pages=50000 \
+  -a output=data/raw/vietjack_long_text_all_subjects.jsonl.gz
 ```
 
-Run without `max_pages` to crawl until the spider has no more matching URLs:
+Run without `max_pages` to crawl until no more matching URLs are found:
 
 ```bash
-.venv/bin/scrapy crawl vietjack_long_text
-.venv/bin/scrapy crawl vietjack_qa
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
+  -a output=data/raw/vietjack_long_text_all_subjects.jsonl.gz
 ```
 
-Default outputs:
+Default output:
 
-- `vietjack_long_text`: `data/raw/vietjack_long_text.jsonl.gz`
-- `vietjack_qa`: `data/raw/vietjack_qa.jsonl.gz`
-- `vietjack_raw`: `data/raw/vietjack_raw.jsonl.gz`
+```text
+data/raw/vietjack_long_text_all_subjects.jsonl.gz
+```
 
-## 3. Spider purposes
+Resume is automatic: run the same command with the same output file, and existing `canonical_url` values are skipped.
 
-- `vietjack_long_text`: pages such as `van-mau`, `tap-lam-van`, `viet-doan-van`, `viet-bai-van`, `nghi-luan`, `phan-tich`, `cam-nhan`.
-- `vietjack_qa`: pages such as `toan`, `bai-tap`, `de-thi`, `trac-nghiem`, `cau-hoi`, `loi-giai`, `dap-an`, plus selected Tiếng Việt/Ngữ văn practice pages.
-- `vietjack_raw`: legacy mixed crawler that keeps the original broad keyword behavior.
-
-Useful arguments:
+## 3. Useful Arguments
 
 ```bash
-.venv/bin/scrapy crawl vietjack_qa \
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
   -a max_pages=1000 \
+  -a min_text_chars=1200 \
   -a seed_url=https://vietjack.com/series/index.jsp \
-  -a output=data/raw/vietjack_qa.jsonl.gz \
+  -a output=data/raw/vietjack_long_text_all_subjects.jsonl.gz \
   -a include_subdomains=false \
   -a require_keywords=true
 ```
 
-## 4. Run on a server
+Multiple custom seeds can be passed as comma-separated URLs:
+
+```bash
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
+  -a seed_urls=https://vietjack.com/series/index.jsp,https://vietjack.com/series/mon-vat-li.jsp
+```
+
+Increase or decrease content strictness:
+
+```bash
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
+  -a min_text_chars=1800
+```
+
+Lower `min_text_chars` finds more pages but may include thinner content. Higher values make output cleaner but slower to fill.
+
+## 4. Run On Server
 
 Create logs directory:
 
@@ -82,54 +105,68 @@ Create logs directory:
 mkdir -p logs
 ```
 
-Run in background:
+Run in background with `nohup`:
 
 ```bash
-nohup .venv/bin/scrapy crawl vietjack_long_text \
+nohup .venv/bin/scrapy crawl vietjack_long_text_all_subjects \
   -a max_pages=50000 \
-  -a output=data/raw/vietjack_long_text.jsonl.gz \
-  > logs/vietjack_long_text.log 2>&1 &
-
-nohup .venv/bin/scrapy crawl vietjack_qa \
-  -a max_pages=50000 \
-  -a output=data/raw/vietjack_qa.jsonl.gz \
-  > logs/vietjack_qa.log 2>&1 &
+  -a output=data/raw/vietjack_long_text_all_subjects.jsonl.gz \
+  > logs/vietjack_long_text_all_subjects.log 2>&1 &
 ```
 
 Follow logs:
 
 ```bash
-tail -f logs/vietjack_long_text.log
-tail -f logs/vietjack_qa.log
+tail -f logs/vietjack_long_text_all_subjects.log
 ```
 
-Resume is automatic: run the same command with the same output file, and existing `canonical_url` values are skipped.
+Run with `tmux`:
 
-## 5. Validate and inspect output
+```bash
+tmux new -s vietjack_long_text_all_subjects
+.venv/bin/scrapy crawl vietjack_long_text_all_subjects \
+  -a output=data/raw/vietjack_long_text_all_subjects.jsonl.gz \
+  > logs/vietjack_long_text_all_subjects.log 2>&1
+```
+
+Detach from tmux with `Ctrl-b` then `d`. Reattach:
+
+```bash
+tmux attach -t vietjack_long_text_all_subjects
+```
+
+## 5. Validate And Inspect Output
 
 Validate schema/domain/dedup:
 
 ```bash
-.venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_long_text.jsonl.gz
-.venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_qa.jsonl.gz
+.venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_long_text_all_subjects.jsonl.gz
 ```
 
 Count records:
 
 ```bash
-gzip -cd data/raw/vietjack_long_text.jsonl.gz | wc -l
-gzip -cd data/raw/vietjack_qa.jsonl.gz | wc -l
+gzip -cd data/raw/vietjack_long_text_all_subjects.jsonl.gz | wc -l
 ```
 
 Preview records with `jq`:
 
 ```bash
-gzip -cd data/raw/vietjack_qa.jsonl.gz \
+gzip -cd data/raw/vietjack_long_text_all_subjects.jsonl.gz \
   | head -n 3 \
   | jq '{url, canonical_url, fetched_at, http_status, content_type, html_length: (.html | length)}'
 ```
 
-## 6. Raw schema
+Convert a small sample to CSV:
+
+```bash
+.venv/bin/python scripts/jsonl_gz_to_csv.py \
+  data/raw/vietjack_long_text_all_subjects.jsonl.gz \
+  data/raw/vietjack_long_text_all_subjects_sample.csv \
+  -n 100
+```
+
+## 6. Raw Schema
 
 Each JSONL record contains:
 
@@ -140,5 +177,3 @@ Each JSONL record contains:
 - `content_type`
 - `body_sha256`
 - `html`
-
-The project stores raw HTML only. It does not parse questions, answers, or long paragraphs yet.

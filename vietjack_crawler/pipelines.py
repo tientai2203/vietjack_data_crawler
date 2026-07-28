@@ -1,8 +1,12 @@
 import gzip
 import json
+import logging
 from pathlib import Path
 
 from itemadapter import ItemAdapter
+
+
+logger = logging.getLogger(__name__)
 
 
 class RawHtmlPipeline:
@@ -16,17 +20,24 @@ class RawHtmlPipeline:
         "html",
     }
 
-    def open_spider(self, spider):
-        output = getattr(spider, "output", "data/raw/vietjack_raw.jsonl.gz")
+    @classmethod
+    def from_crawler(cls, crawler):
+        pipeline = cls()
+        pipeline.crawler = crawler
+        return pipeline
+
+    def open_spider(self):
+        spider = self.crawler.spider
+        output = getattr(spider, "output", "data/raw/vietjack_long_text_all_subjects.jsonl.gz")
         self.output_path = Path(output)
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
         self.seen = self._load_existing_urls(self.output_path)
         self.file = gzip.open(self.output_path, "at", encoding="utf-8")
 
-    def close_spider(self, spider):
+    def close_spider(self):
         self.file.close()
 
-    def process_item(self, item, spider):
+    def process_item(self, item):
         data = dict(ItemAdapter(item))
         missing = self.required_fields - data.keys()
         if missing:
@@ -34,7 +45,7 @@ class RawHtmlPipeline:
 
         canonical_url = data["canonical_url"]
         if canonical_url in self.seen:
-            spider.logger.debug("Skipping duplicate raw record: %s", canonical_url)
+            logger.debug("Skipping duplicate raw record: %s", canonical_url)
             return item
 
         self.file.write(json.dumps(data, ensure_ascii=False, sort_keys=True))

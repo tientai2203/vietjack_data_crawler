@@ -28,7 +28,7 @@ class RawHtmlPipeline:
 
     def open_spider(self):
         spider = self.crawler.spider
-        output = getattr(spider, "output", "data/raw/vietjack_long_text_all_subjects.jsonl.gz")
+        output = getattr(spider, "output", "data/raw/vietjack_all_subjects.jsonl.gz")
         self.output_path = Path(output)
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
         self.seen = self._load_existing_urls(self.output_path)

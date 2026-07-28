@@ -271,11 +271,11 @@ def keyword_matches(url, anchor_text="", keywords=FOLLOW_KEYWORDS):
 
 
 class VietjackLongTextAllSubjectsSpider(scrapy.Spider):
-    name = "vietjack_long_text_all_subjects"
+    name = "vietjack_all_subjects"
     allowed_domains = ["vietjack.com"]
 
     default_seed_urls = LONG_TEXT_SEED_URLS
-    default_output = "data/raw/vietjack_long_text_all_subjects.jsonl.gz"
+    default_output = "data/raw/vietjack_all_subjects.jsonl.gz"
     default_min_text_chars = 1200
     include_keywords = FOLLOW_KEYWORDS
     write_keywords = WRITE_KEYWORDS

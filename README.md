@@ -1,8 +1,8 @@
 # VietJack Long Text Raw HTML Crawler
 
-Scrapy project for crawling public long, meaningful HTML pages from `https://vietjack.com/`.
+Scrapy crawler for public long, meaningful HTML pages from `https://vietjack.com/`.
 
-The project keeps one spider only:
+Only one spider is kept:
 
 ```text
 vietjack_all_subjects
@@ -10,11 +10,9 @@ vietjack_all_subjects
 
 It crawls across subjects and grades, follows VietJack subject hubs, and only writes pages that look like full explanation/theory/summary/analysis content. Hub pages, index pages, static files, login/app pages, exam pages, quiz pages, and short link-list pages are skipped from output.
 
-Output is raw HTML only. No text extraction fields are added to the saved records.
+Output is raw HTML only.
 
-## 1. Setup After Clone
-
-Requires Python 3.10+.
+## 1. Setup
 
 ```bash
 cd crawl_data
@@ -24,52 +22,110 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-Check Scrapy can load the project:
+Check spider:
 
 ```bash
 .venv/bin/scrapy list
 ```
 
-Expected output:
+Expected:
 
 ```text
 vietjack_all_subjects
 ```
 
-## 2. Run Crawl
+## 2. Run With Tmux And Log
 
-Small smoke test:
+Create folders:
+
+```bash
+mkdir -p logs data/raw
+```
+
+Start a tmux session:
+
+```bash
+tmux new -s vietjack_all_subjects
+```
+
+Run crawler inside tmux and write log:
 
 ```bash
 .venv/bin/scrapy crawl vietjack_all_subjects \
-  -a max_pages=20 \
-  -a output=data/raw/vietjack_all_subjects.jsonl.gz
+  -a min_text_chars=1200 \
+  -a output=data/raw/vietjack_all_subjects.jsonl.gz \
+  2>&1 | tee -a logs/vietjack_all_subjects.log
 ```
 
-Larger crawl:
+Run with a page limit:
 
 ```bash
 .venv/bin/scrapy crawl vietjack_all_subjects \
   -a max_pages=50000 \
-  -a output=data/raw/vietjack_all_subjects.jsonl.gz
+  -a min_text_chars=1200 \
+  -a output=data/raw/vietjack_all_subjects.jsonl.gz \
+  2>&1 | tee -a logs/vietjack_all_subjects.log
 ```
 
-Run without `max_pages` to crawl until no more matching URLs are found:
+Detach from tmux:
+
+```text
+Ctrl-b then d
+```
+
+Reattach:
+
+```bash
+tmux attach -t vietjack_all_subjects
+```
+
+Follow log from another shell:
+
+```bash
+tail -f logs/vietjack_all_subjects.log
+```
+
+Use the helper script:
+
+```bash
+bash run_crawler.sh
+```
+
+Or start a detached tmux session automatically:
+
+```bash
+./run_tmux_crawler.sh
+```
+
+With a page limit:
+
+```bash
+MAX_PAGES=50000 ./run_tmux_crawler.sh
+```
+
+## 3. Run Without Tmux
+
+Smoke test:
 
 ```bash
 .venv/bin/scrapy crawl vietjack_all_subjects \
+  -a max_pages=20 \
+  -a min_text_chars=1200 \
   -a output=data/raw/vietjack_all_subjects.jsonl.gz
 ```
 
-Default output:
+Background with `nohup`:
 
-```text
-data/raw/vietjack_all_subjects.jsonl.gz
+```bash
+mkdir -p logs data/raw
+nohup .venv/bin/scrapy crawl vietjack_all_subjects \
+  -a max_pages=50000 \
+  -a min_text_chars=1200 \
+  -a output=data/raw/vietjack_all_subjects.jsonl.gz \
+  > logs/vietjack_all_subjects.log 2>&1 &
 ```
 
-Resume is automatic: run the same command with the same output file, and existing `canonical_url` values are skipped.
-
-## 3. Useful Arguments
+## 4. Useful Arguments
 
 ```bash
 .venv/bin/scrapy crawl vietjack_all_subjects \
@@ -81,63 +137,29 @@ Resume is automatic: run the same command with the same output file, and existin
   -a require_keywords=true
 ```
 
-Multiple custom seeds can be passed as comma-separated URLs:
+Multiple seeds:
 
 ```bash
 .venv/bin/scrapy crawl vietjack_all_subjects \
-  -a seed_urls=https://vietjack.com/series/index.jsp,https://vietjack.com/series/mon-vat-li.jsp
+  -a seed_urls=https://vietjack.com/series/index.jsp,https://vietjack.com/series/mon-vat-li.jsp \
+  -a output=data/raw/vietjack_all_subjects.jsonl.gz
 ```
 
-Increase or decrease content strictness:
+Tune text length:
 
 ```bash
 .venv/bin/scrapy crawl vietjack_all_subjects \
-  -a min_text_chars=1800
+  -a min_text_chars=1800 \
+  -a output=data/raw/vietjack_all_subjects.jsonl.gz
 ```
 
 Lower `min_text_chars` finds more pages but may include thinner content. Higher values make output cleaner but slower to fill.
 
-## 4. Run On Server
+Resume is automatic when using the same output file.
 
-Create logs directory:
+## 5. Inspect Output
 
-```bash
-mkdir -p logs
-```
-
-Run in background with `nohup`:
-
-```bash
-nohup .venv/bin/scrapy crawl vietjack_all_subjects \
-  -a max_pages=50000 \
-  -a output=data/raw/vietjack_all_subjects.jsonl.gz \
-  > logs/vietjack_all_subjects.log 2>&1 &
-```
-
-Follow logs:
-
-```bash
-tail -f logs/vietjack_all_subjects.log
-```
-
-Run with `tmux`:
-
-```bash
-tmux new -s vietjack_all_subjects
-.venv/bin/scrapy crawl vietjack_all_subjects \
-  -a output=data/raw/vietjack_all_subjects.jsonl.gz \
-  > logs/vietjack_all_subjects.log 2>&1
-```
-
-Detach from tmux with `Ctrl-b` then `d`. Reattach:
-
-```bash
-tmux attach -t vietjack_all_subjects
-```
-
-## 5. Validate And Inspect Output
-
-Validate schema/domain/dedup:
+Validate:
 
 ```bash
 .venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_all_subjects.jsonl.gz
@@ -149,7 +171,7 @@ Count records:
 gzip -cd data/raw/vietjack_all_subjects.jsonl.gz | wc -l
 ```
 
-Preview records with `jq`:
+Preview:
 
 ```bash
 gzip -cd data/raw/vietjack_all_subjects.jsonl.gz \
@@ -157,7 +179,7 @@ gzip -cd data/raw/vietjack_all_subjects.jsonl.gz \
   | jq '{url, canonical_url, fetched_at, http_status, content_type, html_length: (.html | length)}'
 ```
 
-Convert a small sample to CSV:
+Convert a sample to CSV:
 
 ```bash
 .venv/bin/python scripts/jsonl_gz_to_csv.py \

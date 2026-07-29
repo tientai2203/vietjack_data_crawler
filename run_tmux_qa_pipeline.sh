@@ -14,9 +14,13 @@ case "$SUBJECT" in
     SUBJECT_SLUG="history"
     PIPELINE_SCRIPT="./run_history_qa_5000_pipeline.sh"
     ;;
+  biology|bio|sinh-hoc|sinh_hoc)
+    SUBJECT_SLUG="biology"
+    PIPELINE_SCRIPT="./run_biology_qa_5000_pipeline.sh"
+    ;;
   *)
     echo "Unsupported SUBJECT: $SUBJECT"
-    echo "Use SUBJECT=geography or SUBJECT=history"
+    echo "Use SUBJECT=geography, SUBJECT=history, or SUBJECT=biology"
     exit 1
     ;;
 esac

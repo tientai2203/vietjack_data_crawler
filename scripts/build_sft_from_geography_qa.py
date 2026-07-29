@@ -69,6 +69,7 @@ def to_sft_record(record, include_explanation=True, include_unanswered=False):
             "type": "multiple_choice",
             "exam_type": record.get("exam_type"),
             "book_series": record.get("book_series"),
+            "section_no": record.get("section_no"),
             "question_no": record.get("question_no"),
             "page_title": record.get("page_title"),
             "answer": record.get("answer"),

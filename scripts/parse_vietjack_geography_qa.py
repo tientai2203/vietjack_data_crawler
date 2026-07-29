@@ -9,13 +9,20 @@ from parsel import Selector
 
 
 CHOICE_RE = re.compile(
-    r"(?<!\S)([A-D])[\.\)]\s*(.+?)(?=(?<!\S)[A-D][\.\)]\s*|\n\s*(?:Đáp án|Dap an|Lời giải|Loi giai|Hiển thị đáp án|Câu\s+\d+\s*[:.])|$)",
+    r"(?<!\S)([A-D])[\.\)]\s*(.+?)(?=(?<!\S)[A-D][\.\)]\s*|\n\s*(?:Đáp án|Dap an|Lời giải|Loi giai|Hướng dẫn giải|Huong dan giai|Hiển thị đáp án|Câu\s+\d+\s*[:.])|$)",
     flags=re.IGNORECASE | re.DOTALL,
 )
 QUESTION_SPLIT_RE = re.compile(r"(?=\bCâu\s+\d+\s*[:.])", flags=re.IGNORECASE)
-EXAM_SECTION_RE = re.compile(r"(?=\bĐề\s+số\s+\d+\b)", flags=re.IGNORECASE)
+EXAM_SECTION_RE = re.compile(
+    r"(?=(?:^|\n|\()\s*Đề(?:\s+thi)?\s+số\s+\d+\b|(?:^|\n)\s*Đề\s+\d+\s*[:.])",
+    flags=re.IGNORECASE,
+)
+EXAM_SECTION_NO_RE = re.compile(
+    r"(?:^|\n|\()\s*Đề(?:\s+thi)?\s+số\s+(\d+)\b|(?:^|\n)\s*Đề\s+(\d+)\s*[:.]",
+    flags=re.IGNORECASE,
+)
 ANSWER_KEY_MARKER_RE = re.compile(
-    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+HƯỚNG\s+DẪN\s+GIẢI)?|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
+    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+HƯỚNG\s+DẪN\s+GI[ẢÁA]I)?|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
     flags=re.IGNORECASE,
 )
 
@@ -35,6 +42,10 @@ def normalize_lines(value):
         if line:
             lines.append(line)
     return "\n".join(lines)
+
+
+def normalize_for_dedup(value):
+    return re.sub(r"\s+", " ", value or "").strip()
 
 
 def visible_text(html):
@@ -75,6 +86,8 @@ def infer_grade(url, title, text):
         r"dia-li-(\d{1,2})",
         r"dia-ly-(\d{1,2})",
         r"lich-su-(\d{1,2})",
+        r"sinh-hoc-(\d{1,2})",
+        r"sinh-(\d{1,2})",
     )
     for pattern in patterns:
         match = re.search(pattern, haystack)
@@ -159,7 +172,7 @@ def extract_explanation(block):
         explanation = clean_field(explanation)
         return explanation or None
 
-    match = re.search(r"(?:Lời giải|Loi giai|Giải thích)\s*:?\s*(.+)$", block, flags=re.IGNORECASE | re.DOTALL)
+    match = re.search(r"(?:Lời giải|Loi giai|Hướng dẫn giải|Huong dan giai|Giải thích)\s*:?\s*(.+)$", block, flags=re.IGNORECASE | re.DOTALL)
     if not match:
         return None
 
@@ -173,6 +186,12 @@ def extract_explanation(block):
     )
     explanation = re.sub(
         r"Chọn[ \t\xa0]*:?[ \t\xa0]*[A-D]\b\.?.*$",
+        "",
+        explanation,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    explanation = re.sub(
+        r"Đáp án đúng[ \t\xa0]*(?:là)?[ \t\xa0]*:?[ \t\r\n\xa0]*[A-D]\b.*$",
         "",
         explanation,
         flags=re.IGNORECASE | re.DOTALL,
@@ -213,15 +232,31 @@ def extract_vertical_answer_table(text):
     return answer_key
 
 
+def extract_section_no(section, fallback):
+    match = EXAM_SECTION_NO_RE.search(section)
+    if not match:
+        return fallback
+
+    value = match.group(1) or match.group(2)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return fallback
+
+
 def iter_exam_sections(text):
     sections = [section.strip() for section in EXAM_SECTION_RE.split(text) if section.strip()]
     if len(sections) <= 1:
-        yield text
+        yield 1, text
         return
 
+    fallback_section_no = 1
     for section in sections:
-        if re.search(r"\bĐề\s+số\s+\d+\b", section, flags=re.IGNORECASE):
-            yield section
+        if not EXAM_SECTION_NO_RE.search(section):
+            continue
+        section_no = extract_section_no(section, fallback_section_no)
+        fallback_section_no += 1
+        yield section_no, section
 
 
 def main_exam_text(text):
@@ -365,8 +400,8 @@ def parse_record(record):
     book_series = infer_book_series(url, title)
 
     parsed = []
-    seen_questions = set()
-    for section_index, section_text in enumerate(iter_exam_sections(text), start=1):
+    seen_questions = {}
+    for section_index, (section_no, section_text) in enumerate(iter_exam_sections(text), start=1):
         section_answer_key = extract_page_answer_key(section_text)
         if section_answer_key:
             section_text = main_exam_text(section_text)
@@ -392,10 +427,23 @@ def parse_record(record):
                     )
                 continue
 
-            dedup_key = (section_index, question["question_no"], question["question"][:120])
+            dedup_key = (
+                section_index,
+                question["question_no"],
+                normalize_for_dedup(question["question"])[:120],
+            )
             if dedup_key in seen_questions:
+                existing = seen_questions[dedup_key]
+                if question.get("answer") and not existing.get("answer"):
+                    existing["answer"] = question["answer"]
+                    pending_without_answer[:] = [
+                        pending
+                        for pending in pending_without_answer
+                        if pending is not existing
+                    ]
+                if question.get("explanation") and not existing.get("explanation"):
+                    existing["explanation"] = question["explanation"]
                 continue
-            seen_questions.add(dedup_key)
             question.update(
                 {
                     "source_url": url,
@@ -404,10 +452,12 @@ def parse_record(record):
                     "grade": grade,
                     "exam_type": exam_type,
                     "book_series": book_series,
+                    "section_no": section_no,
                 }
             )
             question.setdefault("answer", None)
             question.setdefault("explanation", None)
+            seen_questions[dedup_key] = question
             section_parsed.append(question)
             if not question["answer"]:
                 pending_without_answer.append(question)

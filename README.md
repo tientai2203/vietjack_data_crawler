@@ -12,13 +12,15 @@ It crawls across subjects and grades, follows VietJack subject hubs, and only wr
 
 Output is raw HTML only.
 
-There is also a dedicated raw candidate spider for Geography multiple-choice / exam QA:
+There are also dedicated raw candidate spiders for multiple-choice / exam QA:
 
 ```text
 vietjack_geography_qa
+vietjack_history_qa
+vietjack_biology_qa
 ```
 
-Use it when you want to build a parsed QA or SFT dataset from Geography questions, quizzes, tests, and answer/explanation pages.
+Use them when you want to build parsed QA or SFT datasets from subject-specific questions, quizzes, tests, and answer/explanation pages.
 
 ## 1. Setup
 
@@ -41,6 +43,8 @@ Expected:
 ```text
 vietjack_all_subjects
 vietjack_geography_qa
+vietjack_history_qa
+vietjack_biology_qa
 ```
 
 ## 2. Run With Tmux And Log
@@ -270,6 +274,7 @@ Parsed QA schema:
 - `grade`
 - `exam_type`
 - `book_series`
+- `section_no`
 - `question_no`
 - `question`
 - `choices`
@@ -283,7 +288,7 @@ Preview:
 ```bash
 gzip -cd data/parsed/vietjack_geography_qa.jsonl.gz \
   | head -n 3 \
-  | jq '{source_url, grade, exam_type, question_no, question, choices, answer}'
+  | jq '{source_url, grade, exam_type, section_no, question_no, question, choices, answer}'
 ```
 
 ### Build SFT JSONL
@@ -311,6 +316,7 @@ SFT schema:
     "type": "multiple_choice",
     "exam_type": "trac_nghiem",
     "book_series": null,
+    "section_no": 1,
     "question_no": 1,
     "page_title": "...",
     "answer": "B",
@@ -463,4 +469,86 @@ Stop early if the crawler scans too many pages without finding a new valid QA pa
 
 ```bash
 SUBJECT=history NO_WRITE_RESPONSE_LIMIT=1000 ./run_tmux_qa_pipeline.sh
+```
+
+## 9. Biology QA To SFT Pipeline
+
+Biology uses the same raw and parsed schemas as Geography/History, but writes
+`subject: sinh_hoc` and uses Biology-specific seeds, filters, and SFT prompts.
+
+Smoke crawl:
+
+```bash
+.venv/bin/scrapy crawl vietjack_biology_qa \
+  -a max_pages=20 \
+  -a output=data/raw/vietjack_biology_qa.jsonl.gz
+```
+
+Larger run:
+
+```bash
+mkdir -p logs data/raw
+.venv/bin/scrapy crawl vietjack_biology_qa \
+  -a max_pages=50000 \
+  -a output=data/raw/vietjack_biology_qa.jsonl.gz \
+  2>&1 | tee -a logs/vietjack_biology_qa.log
+```
+
+Parse raw HTML to QA JSONL:
+
+```bash
+mkdir -p data/parsed
+.venv/bin/python scripts/parse_vietjack_biology_qa.py \
+  data/raw/vietjack_biology_qa.jsonl.gz \
+  data/parsed/vietjack_biology_qa.jsonl.gz
+```
+
+Build SFT JSONL:
+
+```bash
+mkdir -p data/sft
+.venv/bin/python scripts/build_sft_from_biology_qa.py \
+  data/parsed/vietjack_biology_qa.jsonl.gz \
+  data/sft/vietjack_biology_qa_sft.jsonl.gz
+```
+
+For audit/checking, keep questions even when `answer` is missing:
+
+```bash
+.venv/bin/python scripts/build_sft_from_biology_qa.py \
+  data/parsed/vietjack_biology_qa.jsonl.gz \
+  data/sft/vietjack_biology_qa_sft_audit.jsonl.gz \
+  --include-unanswered
+```
+
+### Run the 5000-page Biology pipeline in tmux
+
+```bash
+SUBJECT=biology ./run_tmux_qa_pipeline.sh
+```
+
+Useful commands:
+
+```bash
+tmux attach -t vietjack_biology_qa_5000
+```
+
+```bash
+tail -f "$(ls -t logs/vietjack_biology_qa_5000_pipeline_*.log | head -1)"
+```
+
+```bash
+tmux kill-session -t vietjack_biology_qa_5000
+```
+
+Override the page limit or session name:
+
+```bash
+SUBJECT=biology MAX_PAGES=10000 SESSION_NAME=biology_10k ./run_tmux_qa_pipeline.sh
+```
+
+Stop early if the crawler scans too many pages without finding a new valid QA page:
+
+```bash
+SUBJECT=biology NO_WRITE_RESPONSE_LIMIT=1000 ./run_tmux_qa_pipeline.sh
 ```

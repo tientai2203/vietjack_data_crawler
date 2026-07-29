@@ -2,7 +2,7 @@
 
 Scrapy crawler for public long, meaningful HTML pages from `https://vietjack.com/`.
 
-Only one spider is kept:
+Main long-text spider:
 
 ```text
 vietjack_all_subjects
@@ -11,6 +11,14 @@ vietjack_all_subjects
 It crawls across subjects and grades, follows VietJack subject hubs, and only writes pages that look like full explanation/theory/summary/analysis content. Hub pages, index pages, static files, login/app pages, exam pages, quiz pages, and short link-list pages are skipped from output.
 
 Output is raw HTML only.
+
+There is also a dedicated raw candidate spider for Geography multiple-choice / exam QA:
+
+```text
+vietjack_geography_qa
+```
+
+Use it when you want to build a parsed QA or SFT dataset from Geography questions, quizzes, tests, and answer/explanation pages.
 
 ## 1. Setup
 
@@ -32,6 +40,7 @@ Expected:
 
 ```text
 vietjack_all_subjects
+vietjack_geography_qa
 ```
 
 ## 2. Run With Tmux And Log
@@ -199,3 +208,189 @@ Each JSONL record contains:
 - `content_type`
 - `body_sha256`
 - `html`
+
+## 7. Geography QA To SFT Pipeline
+
+This pipeline has three stages:
+
+1. Crawl raw candidate HTML pages.
+2. Parse each page into question records.
+3. Convert parsed questions to SFT `messages` JSONL.
+
+### Crawl raw candidate pages
+
+Smoke test:
+
+```bash
+.venv/bin/scrapy crawl vietjack_geography_qa \
+  -a max_pages=20 \
+  -a output=data/raw/vietjack_geography_qa.jsonl.gz
+```
+
+Larger run:
+
+```bash
+mkdir -p logs data/raw
+.venv/bin/scrapy crawl vietjack_geography_qa \
+  -a max_pages=50000 \
+  -a output=data/raw/vietjack_geography_qa.jsonl.gz \
+  2>&1 | tee -a logs/vietjack_geography_qa.log
+```
+
+Optional seeds:
+
+```bash
+.venv/bin/scrapy crawl vietjack_geography_qa \
+  -a seed_urls=https://vietjack.com/giai-dia-li-lop-9/index.jsp,https://vietjack.com/de-kiem-tra-lop-12/de-kiem-tra-dia-li-12.jsp \
+  -a output=data/raw/vietjack_geography_qa.jsonl.gz
+```
+
+The spider writes only pages that look like Geography QA pages: URL has quiz/test signals and page text contains `Câu <số>`, A/B/C/D choices, and answer/explanation signals.
+
+Validate raw output:
+
+```bash
+.venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_geography_qa.jsonl.gz
+```
+
+### Parse raw HTML to QA JSONL
+
+```bash
+mkdir -p data/parsed
+.venv/bin/python scripts/parse_vietjack_geography_qa.py \
+  data/raw/vietjack_geography_qa.jsonl.gz \
+  data/parsed/vietjack_geography_qa.jsonl.gz
+```
+
+Parsed QA schema:
+
+- `source_url`
+- `page_title`
+- `subject`
+- `grade`
+- `exam_type`
+- `book_series`
+- `question_no`
+- `question`
+- `choices`
+- `answer`
+- `explanation`
+
+If the parser cannot find an answer or explanation in the raw HTML, the field is still present and is written as `null`.
+
+Preview:
+
+```bash
+gzip -cd data/parsed/vietjack_geography_qa.jsonl.gz \
+  | head -n 3 \
+  | jq '{source_url, grade, exam_type, question_no, question, choices, answer}'
+```
+
+### Build SFT JSONL
+
+```bash
+mkdir -p data/sft
+.venv/bin/python scripts/build_sft_from_geography_qa.py \
+  data/parsed/vietjack_geography_qa.jsonl.gz \
+  data/sft/vietjack_geography_qa_sft.jsonl.gz
+```
+
+SFT schema:
+
+```json
+{
+  "messages": [
+    {"role": "system", "content": "..."},
+    {"role": "user", "content": "Câu hỏi Địa lý lớp 10: ...\nA. ...\nB. ..."},
+    {"role": "assistant", "content": "Đáp án: B.\nGiải thích: ..."}
+  ],
+  "metadata": {
+    "source_url": "https://vietjack.com/...",
+    "subject": "dia_ly",
+    "grade": 10,
+    "type": "multiple_choice",
+    "exam_type": "trac_nghiem",
+    "book_series": null,
+    "question_no": 1,
+    "page_title": "...",
+    "answer": "B",
+    "explanation": "...",
+    "has_answer": true,
+    "has_explanation": true
+  }
+}
+```
+
+If you only want the answer letter without explanation:
+
+```bash
+.venv/bin/python scripts/build_sft_from_geography_qa.py \
+  data/parsed/vietjack_geography_qa.jsonl.gz \
+  data/sft/vietjack_geography_qa_sft_no_explanation.jsonl.gz \
+  --no-explanation
+```
+
+For audit/checking, keep questions even when `answer` is missing:
+
+```bash
+.venv/bin/python scripts/build_sft_from_geography_qa.py \
+  data/parsed/vietjack_geography_qa.jsonl.gz \
+  data/sft/vietjack_geography_qa_sft_audit.jsonl.gz \
+  --include-unanswered
+```
+
+For training, prefer the default command because it skips questions without `answer`.
+
+## 8. History QA To SFT Pipeline
+
+History uses the same raw and parsed schemas as Geography, but writes `subject: lich_su`
+and uses History-specific seeds, filters, and SFT prompts.
+
+Smoke crawl:
+
+```bash
+.venv/bin/scrapy crawl vietjack_history_qa \
+  -a max_pages=20 \
+  -a output=data/raw/vietjack_history_qa.jsonl.gz
+```
+
+Larger run:
+
+```bash
+mkdir -p logs data/raw
+.venv/bin/scrapy crawl vietjack_history_qa \
+  -a max_pages=50000 \
+  -a output=data/raw/vietjack_history_qa.jsonl.gz \
+  2>&1 | tee -a logs/vietjack_history_qa.log
+```
+
+Parse raw HTML to QA JSONL:
+
+```bash
+mkdir -p data/parsed
+.venv/bin/python scripts/parse_vietjack_history_qa.py \
+  data/raw/vietjack_history_qa.jsonl.gz \
+  data/parsed/vietjack_history_qa.jsonl.gz
+```
+
+Build SFT JSONL:
+
+```bash
+mkdir -p data/sft
+.venv/bin/python scripts/build_sft_from_history_qa.py \
+  data/parsed/vietjack_history_qa.jsonl.gz \
+  data/sft/vietjack_history_qa_sft.jsonl.gz
+```
+
+For audit/checking, keep questions even when `answer` is missing:
+
+```bash
+.venv/bin/python scripts/build_sft_from_history_qa.py \
+  data/parsed/vietjack_history_qa.jsonl.gz \
+  data/sft/vietjack_history_qa_sft_audit.jsonl.gz \
+  --include-unanswered
+```
+
+For training, prefer the default SFT command because it skips questions without
+`answer`. Some elementary `Lịch sử và Địa lí` preview pages contain many
+questions but no full answer key in the raw HTML.

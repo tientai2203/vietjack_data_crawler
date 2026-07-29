@@ -8,8 +8,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-data/raw/*.jsonl
-data/raw/*.jsonl.gz
+data/
 logs/
 *.log
 

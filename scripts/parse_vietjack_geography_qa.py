@@ -9,11 +9,15 @@ from parsel import Selector
 
 
 CHOICE_RE = re.compile(
-    r"(?<!\S)([A-D])[\.\)]\s*(.+?)(?=(?<!\S)[A-D][\.\)]\s+|\n\s*(?:Đáp án|Dap an|Lời giải|Loi giai|Hiển thị đáp án|Câu\s+\d+\s*[:.])|$)",
+    r"(?<!\S)([A-D])[\.\)]\s*(.+?)(?=(?<!\S)[A-D][\.\)]\s*|\n\s*(?:Đáp án|Dap an|Lời giải|Loi giai|Hiển thị đáp án|Câu\s+\d+\s*[:.])|$)",
     flags=re.IGNORECASE | re.DOTALL,
 )
 QUESTION_SPLIT_RE = re.compile(r"(?=\bCâu\s+\d+\s*[:.])", flags=re.IGNORECASE)
 EXAM_SECTION_RE = re.compile(r"(?=\bĐề\s+số\s+\d+\b)", flags=re.IGNORECASE)
+ANSWER_KEY_MARKER_RE = re.compile(
+    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+HƯỚNG\s+DẪN\s+GIẢI)?|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
+    flags=re.IGNORECASE,
+)
 
 
 def open_text(path, mode="rt"):
@@ -180,15 +184,11 @@ def extract_explanation(block):
 
 def extract_page_answer_key(text):
     answer_key = {}
-    match = re.search(
-        r"(?:BẢNG ĐÁP ÁN|Bảng đáp án|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|Đáp án và hướng dẫn giải|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)(.+)$",
-        text,
-        flags=re.IGNORECASE | re.DOTALL,
-    )
+    match = ANSWER_KEY_MARKER_RE.search(text)
     if not match:
         return answer_key
 
-    answer_text = match.group(1)
+    answer_text = text[match.end():]
     answer_text = re.split(r"\bII\.\s*TỰ LUẬN\b|\bTỰ LUẬN\b", answer_text, maxsplit=1, flags=re.IGNORECASE)[0]
     for question_no, answer in re.findall(r"\b(\d{1,3})\s*[-.]\s*([A-D])\b", answer_text, flags=re.IGNORECASE):
         answer_key[int(question_no)] = answer.upper()
@@ -202,11 +202,10 @@ def extract_vertical_answer_table(text):
     matches = re.finditer(
         r"\bCâu\b\s+((?:\d{1,3}\s+)+)\bĐáp\s*án\b\s+((?:[A-D]\s+)+)",
         text,
-        flags=re.IGNORECASE,
     )
     for match in matches:
         question_numbers = [int(value) for value in re.findall(r"\d{1,3}", match.group(1))]
-        answers = [value.upper() for value in re.findall(r"[A-D]", match.group(2), flags=re.IGNORECASE)]
+        answers = re.findall(r"[A-D]", match.group(2))
         if len(question_numbers) != len(answers):
             continue
         answer_key.update(dict(zip(question_numbers, answers)))
@@ -226,11 +225,7 @@ def iter_exam_sections(text):
 
 
 def main_exam_text(text):
-    answer_marker = re.search(
-        r"(?:BẢNG ĐÁP ÁN|Bảng đáp án|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|Đáp án và hướng dẫn giải|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)",
-        text,
-        flags=re.IGNORECASE,
-    )
+    answer_marker = ANSWER_KEY_MARKER_RE.search(text)
     exam_marker = re.search(r"\bI\.\s*TRẮC NGHIỆM\b", text, flags=re.IGNORECASE)
     if not answer_marker or not exam_marker or exam_marker.start() >= answer_marker.start():
         return text
@@ -251,7 +246,7 @@ def parse_question_block(block, page_answer_key=None):
 
     question_no = int(question_match.group(1))
     body = question_match.group(2)
-    first_choice = re.search(r"(?<!\S)A[\.\)]\s+", body)
+    first_choice = re.search(r"(?<!\S)A[\.\)]\s*", body)
     if not first_choice:
         return None
 

@@ -14,11 +14,11 @@ CHOICE_RE = re.compile(
 )
 QUESTION_SPLIT_RE = re.compile(r"(?=\bCâu\s+\d+\s*[:.])", flags=re.IGNORECASE)
 EXAM_SECTION_RE = re.compile(
-    r"(?=(?:^|\n|\()\s*Đề(?:\s+thi)?\s+số\s+\d+\b|(?:^|\n)\s*Đề\s+\d+\s*[:.])",
+    r"(?=(?:^|\n|\()\s*Đề(?:\s+thi)?(?:\s+số)?\s+\d+\b|(?:^|\n)\s*Đề\s+\d+\s*[:.])",
     flags=re.IGNORECASE,
 )
 EXAM_SECTION_NO_RE = re.compile(
-    r"(?:^|\n|\()\s*Đề(?:\s+thi)?\s+số\s+(\d+)\b|(?:^|\n)\s*Đề\s+(\d+)\s*[:.]",
+    r"(?:^|\n|\()\s*Đề(?:\s+thi)?(?:\s+số)?\s+(\d+)\b|(?:^|\n)\s*Đề\s+(\d+)\s*[:.]",
     flags=re.IGNORECASE,
 )
 ANSWER_KEY_MARKER_RE = re.compile(

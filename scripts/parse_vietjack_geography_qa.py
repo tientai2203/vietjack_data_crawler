@@ -22,7 +22,7 @@ EXAM_SECTION_NO_RE = re.compile(
     flags=re.IGNORECASE,
 )
 ANSWER_KEY_MARKER_RE = re.compile(
-    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+HƯỚNG\s+DẪN\s+GI[ẢÁA]I)?|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
+    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+HƯỚNG\s+DẪN\s+GI[ẢÁA]I)?|ĐÁP ÁN\s+ĐỀ\s+THI.*|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
     flags=re.IGNORECASE,
 )
 
@@ -270,7 +270,7 @@ def main_exam_text(text):
 def parse_question_block(block, page_answer_key=None):
     block = clean_boilerplate(block)
     block = re.split(
-        r"\n\s*(?:II\.\s*TỰ LUẬN|BẢNG ĐÁP ÁN|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|HƯỚNG DẪN TRẢ LỜI)\b",
+        r"\n\s*(?:II\.\s*TỰ LUẬN|BẢNG ĐÁP ÁN|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|ĐÁP ÁN\s+ĐỀ\s+THI|HƯỚNG DẪN TRẢ LỜI)\b",
         block,
         maxsplit=1,
         flags=re.IGNORECASE,
@@ -332,7 +332,7 @@ def parse_answer_only_block(block):
 
 def extract_answer_key_pairs(block):
     marker = re.search(
-        r"BẢNG ĐÁP ÁN|Bảng đáp án|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|Đáp án và hướng dẫn giải|HƯỚNG DẪN TRẢ LỜI VÀ ĐÁP Á[NP]",
+        r"BẢNG ĐÁP ÁN|Bảng đáp án|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|Đáp án và hướng dẫn giải|ĐÁP ÁN\s+ĐỀ\s+THI.*|HƯỚNG DẪN TRẢ LỜI VÀ ĐÁP Á[NP]",
         block,
         flags=re.IGNORECASE,
     )

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 MAX_PAGES="${MAX_PAGES:-5000}"
+NO_WRITE_RESPONSE_LIMIT="${NO_WRITE_RESPONSE_LIMIT:-1000}"
 RAW_OUTPUT="${RAW_OUTPUT:-data/raw/vietjack_geography_qa_5000.jsonl.gz}"
 PARSED_OUTPUT="${PARSED_OUTPUT:-data/parsed/vietjack_geography_qa_5000.jsonl}"
 SFT_OUTPUT="${SFT_OUTPUT:-data/sft/vietjack_geography_qa_5000_sft.jsonl}"
@@ -20,6 +21,7 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 echo "== VietJack Geography QA Pipeline =="
 echo "Started at: $(date -Is)"
 echo "MAX_PAGES: $MAX_PAGES"
+echo "NO_WRITE_RESPONSE_LIMIT: $NO_WRITE_RESPONSE_LIMIT"
 echo "RAW_OUTPUT: $RAW_OUTPUT"
 echo "PARSED_OUTPUT: $PARSED_OUTPUT"
 echo "SFT_OUTPUT: $SFT_OUTPUT"
@@ -30,6 +32,7 @@ echo
 echo "== 1. Crawl raw HTML =="
 .venv/bin/scrapy crawl vietjack_geography_qa \
   -a max_pages="$MAX_PAGES" \
+  -a no_write_response_limit="$NO_WRITE_RESPONSE_LIMIT" \
   -a output="$RAW_OUTPUT" \
   -s LOG_LEVEL=INFO
 

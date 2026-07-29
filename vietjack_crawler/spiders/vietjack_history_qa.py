@@ -110,6 +110,7 @@ class VietjackHistoryQaSpider(scrapy.Spider):
         seed_urls=None,
         output=None,
         max_pages=None,
+        no_write_response_limit=1000,
         include_subdomains="false",
         require_keywords="true",
         min_questions=3,
@@ -120,10 +121,16 @@ class VietjackHistoryQaSpider(scrapy.Spider):
         self.seed_urls = self._build_seed_urls(seed_url, seed_urls)
         self.output = output or self.default_output
         self.max_pages = int(max_pages) if max_pages not in (None, "", "0") else None
+        self.no_write_response_limit = (
+            int(no_write_response_limit)
+            if no_write_response_limit not in (None, "", "0")
+            else None
+        )
         self.include_subdomains = str(include_subdomains).lower() in {"1", "true", "yes", "y"}
         self.require_keywords = str(require_keywords).lower() in {"1", "true", "yes", "y"}
         self.min_questions = int(min_questions)
         self.pages_written = 0
+        self.responses_since_write = 0
         self.seen_requests = set()
 
     def start_requests(self):
@@ -143,6 +150,7 @@ class VietjackHistoryQaSpider(scrapy.Spider):
                 raise CloseSpider(f"max_pages reached: {self.max_pages}")
 
             self.pages_written += 1
+            self.responses_since_write = 0
             yield RawHtmlItem(
                 url=response.url,
                 canonical_url=canonical_url,
@@ -161,7 +169,17 @@ class VietjackHistoryQaSpider(scrapy.Spider):
             if self.max_pages and self.pages_written >= self.max_pages:
                 raise CloseSpider(f"max_pages reached: {self.max_pages}")
         else:
+            self.responses_since_write += 1
             self.logger.debug("SKIP write %s", canonical_url)
+            if (
+                self.no_write_response_limit
+                and self.responses_since_write >= self.no_write_response_limit
+            ):
+                raise CloseSpider(
+                    "no write after "
+                    f"{self.responses_since_write} responses "
+                    f"(limit: {self.no_write_response_limit})"
+                )
 
         for link in self._iter_candidate_links(response):
             request = self._request(link["url"], priority=link["priority"], force=False)

@@ -341,6 +341,44 @@ For audit/checking, keep questions even when `answer` is missing:
 
 For training, prefer the default command because it skips questions without `answer`.
 
+### Run the 5000-page Geography pipeline in tmux
+
+```bash
+SUBJECT=geography ./run_tmux_qa_pipeline.sh
+```
+
+Useful commands:
+
+```bash
+tmux attach -t vietjack_geography_qa_5000
+```
+
+```bash
+tmux detach
+```
+
+Use `Ctrl-b` then `d` to detach from inside tmux.
+
+```bash
+tail -f "$(ls -t logs/vietjack_geography_qa_5000_pipeline_*.log | head -1)"
+```
+
+```bash
+tmux kill-session -t vietjack_geography_qa_5000
+```
+
+Override the page limit or session name:
+
+```bash
+SUBJECT=geography MAX_PAGES=10000 SESSION_NAME=geo_10k ./run_tmux_qa_pipeline.sh
+```
+
+Stop early if the crawler scans too many pages without finding a new valid QA page:
+
+```bash
+SUBJECT=geography NO_WRITE_RESPONSE_LIMIT=1000 ./run_tmux_qa_pipeline.sh
+```
+
 ## 8. History QA To SFT Pipeline
 
 History uses the same raw and parsed schemas as Geography, but writes `subject: lich_su`
@@ -394,3 +432,35 @@ For audit/checking, keep questions even when `answer` is missing:
 For training, prefer the default SFT command because it skips questions without
 `answer`. Some elementary `Lịch sử và Địa lí` preview pages contain many
 questions but no full answer key in the raw HTML.
+
+### Run the 5000-page History pipeline in tmux
+
+```bash
+SUBJECT=history ./run_tmux_qa_pipeline.sh
+```
+
+Useful commands:
+
+```bash
+tmux attach -t vietjack_history_qa_5000
+```
+
+```bash
+tail -f "$(ls -t logs/vietjack_history_qa_5000_pipeline_*.log | head -1)"
+```
+
+```bash
+tmux kill-session -t vietjack_history_qa_5000
+```
+
+Override the page limit or session name:
+
+```bash
+SUBJECT=history MAX_PAGES=10000 SESSION_NAME=history_10k ./run_tmux_qa_pipeline.sh
+```
+
+Stop early if the crawler scans too many pages without finding a new valid QA page:
+
+```bash
+SUBJECT=history NO_WRITE_RESPONSE_LIMIT=1000 ./run_tmux_qa_pipeline.sh
+```

@@ -18,9 +18,17 @@ case "$SUBJECT" in
     SUBJECT_SLUG="biology"
     PIPELINE_SCRIPT="./run_biology_qa_5000_pipeline.sh"
     ;;
+  physics|phy|vat-ly|vat_ly|vat-li|vat_li)
+    SUBJECT_SLUG="physics"
+    PIPELINE_SCRIPT="./run_physics_qa_5000_pipeline.sh"
+    ;;
+  chemistry|chem|hoa-hoc|hoa_hoc)
+    SUBJECT_SLUG="chemistry"
+    PIPELINE_SCRIPT="./run_chemistry_qa_5000_pipeline.sh"
+    ;;
   *)
     echo "Unsupported SUBJECT: $SUBJECT"
-    echo "Use SUBJECT=geography, SUBJECT=history, or SUBJECT=biology"
+    echo "Use SUBJECT=geography, SUBJECT=history, SUBJECT=biology, SUBJECT=physics, or SUBJECT=chemistry"
     exit 1
     ;;
 esac

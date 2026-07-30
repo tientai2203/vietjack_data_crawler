@@ -18,6 +18,8 @@ There are also dedicated raw candidate spiders for multiple-choice / exam QA:
 vietjack_geography_qa
 vietjack_history_qa
 vietjack_biology_qa
+vietjack_physics_qa
+vietjack_chemistry_qa
 ```
 
 Use them when you want to build parsed QA or SFT datasets from subject-specific questions, quizzes, tests, and answer/explanation pages.
@@ -45,6 +47,8 @@ vietjack_all_subjects
 vietjack_geography_qa
 vietjack_history_qa
 vietjack_biology_qa
+vietjack_physics_qa
+vietjack_chemistry_qa
 ```
 
 ## 2. Run With Tmux And Log
@@ -471,7 +475,125 @@ Stop early if the crawler scans too many pages without finding a new valid QA pa
 SUBJECT=history NO_WRITE_RESPONSE_LIMIT=1000 ./run_tmux_qa_pipeline.sh
 ```
 
-## 9. Biology QA To SFT Pipeline
+## 9. Physics QA To SFT Pipeline
+
+Physics uses the same raw and parsed schemas as Geography/History/Biology, but
+writes `subject: vat_ly` and uses Physics-specific seeds for Vật Lí 10/11/12,
+trắc nghiệm, đề kiểm tra, đề thi, and ôn thi THPT.
+
+Smoke crawl:
+
+```bash
+.venv/bin/scrapy crawl vietjack_physics_qa \
+  -a max_pages=20 \
+  -a output=data/raw/vietjack_physics_qa.jsonl.gz
+```
+
+Run the full default 5000-page pipeline:
+
+```bash
+./run_physics_qa_5000_pipeline.sh
+```
+
+Parse raw HTML to QA JSONL:
+
+```bash
+mkdir -p data/parsed
+.venv/bin/python scripts/parse_vietjack_physics_qa.py \
+  data/raw/vietjack_physics_qa.jsonl.gz \
+  data/parsed/vietjack_physics_qa.jsonl.gz
+```
+
+Build SFT JSONL:
+
+```bash
+mkdir -p data/sft
+.venv/bin/python scripts/build_sft_from_physics_qa.py \
+  data/parsed/vietjack_physics_qa.jsonl.gz \
+  data/sft/vietjack_physics_qa_sft.jsonl.gz
+```
+
+For audit/checking, keep questions even when `answer` is missing:
+
+```bash
+.venv/bin/python scripts/build_sft_from_physics_qa.py \
+  data/parsed/vietjack_physics_qa.jsonl.gz \
+  data/sft/vietjack_physics_qa_sft_audit.jsonl.gz \
+  --include-unanswered
+```
+
+Run the 5000-page Physics pipeline in tmux:
+
+```bash
+SUBJECT=physics ./run_tmux_qa_pipeline.sh
+```
+
+Override page limit:
+
+```bash
+SUBJECT=physics MAX_PAGES=10000 SESSION_NAME=physics_10k ./run_tmux_qa_pipeline.sh
+```
+
+## 10. Chemistry QA To SFT Pipeline
+
+Chemistry uses the same raw and parsed schemas as Geography/History/Biology/Physics,
+but writes `subject: hoa_hoc` and uses Chemistry-specific seeds for Hóa học 8/9/10/11/12,
+trắc nghiệm, đề kiểm tra, đề thi, and ôn thi THPT.
+
+Smoke crawl:
+
+```bash
+.venv/bin/scrapy crawl vietjack_chemistry_qa \
+  -a max_pages=20 \
+  -a output=data/raw/vietjack_chemistry_qa.jsonl.gz
+```
+
+Run the full default 5000-page pipeline:
+
+```bash
+./run_chemistry_qa_5000_pipeline.sh
+```
+
+Parse raw HTML to QA JSONL:
+
+```bash
+mkdir -p data/parsed
+.venv/bin/python scripts/parse_vietjack_chemistry_qa.py \
+  data/raw/vietjack_chemistry_qa.jsonl.gz \
+  data/parsed/vietjack_chemistry_qa.jsonl.gz
+```
+
+Build SFT JSONL:
+
+```bash
+mkdir -p data/sft
+.venv/bin/python scripts/build_sft_from_chemistry_qa.py \
+  data/parsed/vietjack_chemistry_qa.jsonl.gz \
+  data/sft/vietjack_chemistry_qa_sft.jsonl.gz
+```
+
+For audit/checking, keep questions even when `answer` is missing:
+
+```bash
+.venv/bin/python scripts/build_sft_from_chemistry_qa.py \
+  data/parsed/vietjack_chemistry_qa.jsonl.gz \
+  data/sft/vietjack_chemistry_qa_sft_audit.jsonl.gz \
+  --include-unanswered
+```
+
+Run the 5000-page Chemistry pipeline in tmux:
+
+```bash
+SUBJECT=chemistry ./run_tmux_qa_pipeline.sh
+```
+
+Override page limit:
+
+```bash
+SUBJECT=chemistry MAX_PAGES=10000 SESSION_NAME=chemistry_10k ./run_tmux_qa_pipeline.sh
+```
+
+## 11. Biology QA To SFT Pipeline
 
 Biology uses the same raw and parsed schemas as Geography/History, but writes
 `subject: sinh_hoc` and uses Biology-specific seeds, filters, and SFT prompts.

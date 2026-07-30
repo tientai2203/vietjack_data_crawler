@@ -22,7 +22,7 @@ EXAM_SECTION_NO_RE = re.compile(
     flags=re.IGNORECASE,
 )
 ANSWER_KEY_MARKER_RE = re.compile(
-    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+HƯỚNG\s+DẪN\s+GI[ẢÁA]I)?|ĐÁP ÁN\s+ĐỀ\s+THI.*|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
+    r"(?m)^\s*(?:BẢNG ĐÁP ÁN|ĐÁP ÁN(?:\s+VÀ\s+(?:HƯỚNG\s+DẪN\s+GI[ẢÁA]I|THANG\s+ĐIỂM))?|ĐÁP ÁN\s+ĐỀ\s+THI.*|HƯỚNG DẪN TRẢ LỜI(?: VÀ ĐÁP Á[NP])?)\s*$",
     flags=re.IGNORECASE,
 )
 
@@ -88,6 +88,10 @@ def infer_grade(url, title, text):
         r"lich-su-(\d{1,2})",
         r"sinh-hoc-(\d{1,2})",
         r"sinh-(\d{1,2})",
+        r"vat-li-(\d{1,2})",
+        r"vat-ly-(\d{1,2})",
+        r"hoa-hoc-(\d{1,2})",
+        r"hoa-(\d{1,2})",
     )
     for pattern in patterns:
         match = re.search(pattern, haystack)
@@ -208,11 +212,15 @@ def extract_page_answer_key(text):
         return answer_key
 
     answer_text = text[match.end():]
-    answer_text = re.split(r"\bII\.\s*TỰ LUẬN\b|\bTỰ LUẬN\b", answer_text, maxsplit=1, flags=re.IGNORECASE)[0]
+    answer_text = re.split(
+        r"\bPHẦN\s+(?:II\s*[:.]\s*)?TỰ\s*LUẬN\b|\bII\.\s*TỰ LUẬN\b|\bTỰ LUẬN\b",
+        answer_text,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
     for question_no, answer in re.findall(r"\b(\d{1,3})\s*[-.]\s*([A-D])\b", answer_text, flags=re.IGNORECASE):
         answer_key[int(question_no)] = answer.upper()
-    if not answer_key:
-        answer_key.update(extract_vertical_answer_table(answer_text))
+    answer_key.update(extract_vertical_answer_table(answer_text))
     return answer_key
 
 
@@ -228,6 +236,54 @@ def extract_vertical_answer_table(text):
         if len(question_numbers) != len(answers):
             continue
         answer_key.update(dict(zip(question_numbers, answers)))
+
+    lines = normalize_lines(text).splitlines()
+    for index, line in enumerate(lines):
+        if not re.fullmatch(r"Câu", line, flags=re.IGNORECASE):
+            continue
+
+        question_numbers = []
+        cursor = index + 1
+        while cursor < len(lines) and re.fullmatch(r"\d{1,3}", lines[cursor]):
+            question_numbers.append(int(lines[cursor]))
+            cursor += 1
+
+        if (
+            len(question_numbers) < 3
+            or cursor >= len(lines)
+            or not re.fullmatch(r"Đáp\s*án", lines[cursor], flags=re.IGNORECASE)
+        ):
+            continue
+
+        cursor += 1
+        answers = []
+        while cursor < len(lines) and re.fullmatch(r"[A-D]", lines[cursor], flags=re.IGNORECASE):
+            answers.append(lines[cursor].upper())
+            cursor += 1
+
+        if len(question_numbers) == len(answers):
+            answer_key.update(dict(zip(question_numbers, answers)))
+
+    for index, line in enumerate(lines):
+        if not re.fullmatch(r"\d{1,3}", line):
+            continue
+
+        question_numbers = []
+        cursor = index
+        while cursor < len(lines) and re.fullmatch(r"\d{1,3}", lines[cursor]):
+            question_numbers.append(int(lines[cursor]))
+            cursor += 1
+
+        if len(question_numbers) < 3:
+            continue
+
+        answers = []
+        while cursor < len(lines) and re.fullmatch(r"[A-D]", lines[cursor], flags=re.IGNORECASE):
+            answers.append(lines[cursor].upper())
+            cursor += 1
+
+        if len(question_numbers) == len(answers):
+            answer_key.update(dict(zip(question_numbers, answers)))
 
     return answer_key
 
@@ -270,7 +326,7 @@ def main_exam_text(text):
 def parse_question_block(block, page_answer_key=None):
     block = clean_boilerplate(block)
     block = re.split(
-        r"\n\s*(?:II\.\s*TỰ LUẬN|BẢNG ĐÁP ÁN|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|ĐÁP ÁN\s+ĐỀ\s+THI|HƯỚNG DẪN TRẢ LỜI)\b",
+        r"\n\s*(?:PHẦN\s+(?:II\s*[:.]\s*)?TỰ\s*LUẬN|II\.\s*TỰ LUẬN|BẢNG ĐÁP ÁN|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|ĐÁP ÁN\s+ĐỀ\s+THI|HƯỚNG DẪN TRẢ LỜI)\b",
         block,
         maxsplit=1,
         flags=re.IGNORECASE,
@@ -332,7 +388,7 @@ def parse_answer_only_block(block):
 
 def extract_answer_key_pairs(block):
     marker = re.search(
-        r"BẢNG ĐÁP ÁN|Bảng đáp án|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|Đáp án và hướng dẫn giải|ĐÁP ÁN\s+ĐỀ\s+THI.*|HƯỚNG DẪN TRẢ LỜI VÀ ĐÁP Á[NP]",
+        r"BẢNG ĐÁP ÁN|Bảng đáp án|ĐÁP ÁN VÀ HƯỚNG DẪN GIẢI|Đáp án và hướng dẫn giải|ĐÁP ÁN VÀ THANG ĐIỂM|Đáp án và Thang điểm|ĐÁP ÁN\s+ĐỀ\s+THI.*|HƯỚNG DẪN TRẢ LỜI VÀ ĐÁP Á[NP]",
         block,
         flags=re.IGNORECASE,
     )
@@ -340,13 +396,20 @@ def extract_answer_key_pairs(block):
         return []
 
     answer_text = block[marker.end():]
-    answer_text = re.split(r"\bII\.\s*TỰ LUẬN\b|\bTỰ LUẬN\b", answer_text, maxsplit=1, flags=re.IGNORECASE)[0]
+    answer_text = re.split(
+        r"\bPHẦN\s+(?:II\s*[:.]\s*)?TỰ\s*LUẬN\b|\bII\.\s*TỰ LUẬN\b|\bTỰ LUẬN\b",
+        answer_text,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
     pairs = [
         (int(question_no), answer.upper())
         for question_no, answer in re.findall(r"\b(\d{1,3})\s*[-.]\s*([A-D])\b", answer_text, flags=re.IGNORECASE)
     ]
     if pairs:
-        return pairs
+        merged = dict(pairs)
+        merged.update(extract_vertical_answer_table(answer_text))
+        return list(merged.items())
 
     return list(extract_vertical_answer_table(answer_text).items())
 

@@ -21,7 +21,7 @@ def open_text(path):
 
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: python scripts/validate_raw_jsonl.py <path.jsonl[.gz]>")
+        raise SystemExit("Usage: python Pipeline/Utils/validate_raw_jsonl.py <path.jsonl[.gz]>")
 
     path = sys.argv[1]
     count = 0

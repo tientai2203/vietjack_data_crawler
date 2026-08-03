@@ -545,15 +545,9 @@ def validate_source_record(record, line_number):
         raise ValueError(f"Line {line_number}: unexpected host {host}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Parse VietJack geography QA raw HTML into question JSONL.")
-    parser.add_argument("input", help="Input raw JSONL or JSONL gzip file")
-    parser.add_argument("output", help="Output parsed QA JSONL or JSONL gzip file")
-    parser.add_argument("--min-questions-per-page", type=int, default=1)
-    args = parser.parse_args()
-
-    input_path = Path(args.input)
-    output_path = Path(args.output)
+def parse_file(input_path, output_path, subject="dia_ly", min_questions_per_page=1):
+    input_path = Path(input_path)
+    output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     pages = 0
@@ -565,14 +559,32 @@ def main():
             record = json.loads(line)
             validate_source_record(record, line_number)
             page_questions = parse_record(record)
-            if len(page_questions) < args.min_questions_per_page:
+            if len(page_questions) < min_questions_per_page:
                 continue
             pages += 1
             for question in page_questions:
+                question["subject"] = subject
                 output.write(json.dumps(question, ensure_ascii=False, sort_keys=True))
                 output.write("\n")
                 questions += 1
 
+    return pages, questions
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Parse VietJack QA raw HTML into question JSONL.")
+    parser.add_argument("input", help="Input raw JSONL or JSONL gzip file")
+    parser.add_argument("output", help="Output parsed QA JSONL or JSONL gzip file")
+    parser.add_argument("--min-questions-per-page", type=int, default=1)
+    parser.add_argument("--subject", default="dia_ly", help="Subject value to write into parsed records")
+    args = parser.parse_args()
+
+    pages, questions = parse_file(
+        args.input,
+        args.output,
+        subject=args.subject,
+        min_questions_per_page=args.min_questions_per_page,
+    )
     print(f"OK: parsed {questions} questions from {pages} pages")
 
 

@@ -38,23 +38,23 @@ echo "== 1. Crawl raw HTML =="
 
 echo
 echo "== 2. Validate raw JSONL gzip =="
-.venv/bin/python scripts/validate_raw_jsonl.py "$RAW_OUTPUT"
+.venv/bin/python Pipeline/Utils/validate_raw_jsonl.py "$RAW_OUTPUT"
 
 echo
 echo "== 3. Parse raw HTML to QA JSONL =="
-.venv/bin/python scripts/parse_vietjack_chemistry_qa.py \
+.venv/bin/python Pipeline/Extract/parse_vietjack_chemistry_qa.py \
   "$RAW_OUTPUT" \
   "$PARSED_OUTPUT"
 
 echo
 echo "== 4. Build clean SFT JSONL =="
-.venv/bin/python scripts/build_sft_from_chemistry_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_chemistry_qa.py \
   "$PARSED_OUTPUT" \
   "$SFT_OUTPUT"
 
 echo
 echo "== 5. Build audit SFT JSONL, including unanswered records =="
-.venv/bin/python scripts/build_sft_from_chemistry_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_chemistry_qa.py \
   "$PARSED_OUTPUT" \
   "$SFT_AUDIT_OUTPUT" \
   --include-unanswered

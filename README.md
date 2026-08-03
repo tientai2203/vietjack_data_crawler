@@ -24,6 +24,21 @@ vietjack_chemistry_qa
 
 Use them when you want to build parsed QA or SFT datasets from subject-specific questions, quizzes, tests, and answer/explanation pages.
 
+## Pipeline Layout
+
+```text
+Pipeline/
+  Extract/
+    vietjack_qa_common.py             # shared QA parser/extractor logic
+    parse_vietjack_*_qa.py            # subject-specific parsed QA entrypoints
+  Transform/
+    vietjack_sft_common.py            # shared parsed QA -> SFT logic
+    build_sft_from_*_qa.py            # parsed QA -> SFT JSONL
+  Utils/
+    validate_raw_jsonl.py             # raw JSONL/JSONL.GZ validator
+    jsonl_gz_to_csv.py                # JSONL/JSONL.GZ preview converter
+```
+
 ## 1. Setup
 
 ```bash
@@ -179,7 +194,7 @@ Resume is automatic when using the same output file.
 Validate:
 
 ```bash
-.venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_all_subjects.jsonl.gz
+.venv/bin/python Pipeline/Utils/validate_raw_jsonl.py data/raw/vietjack_all_subjects.jsonl.gz
 ```
 
 Count records:
@@ -199,7 +214,7 @@ gzip -cd data/raw/vietjack_all_subjects.jsonl.gz \
 Convert a sample to CSV:
 
 ```bash
-.venv/bin/python scripts/jsonl_gz_to_csv.py \
+.venv/bin/python Pipeline/Utils/jsonl_gz_to_csv.py \
   data/raw/vietjack_all_subjects.jsonl.gz \
   data/raw/vietjack_all_subjects_sample.csv \
   -n 100
@@ -258,14 +273,14 @@ The spider writes only pages that look like Geography QA pages: URL has quiz/tes
 Validate raw output:
 
 ```bash
-.venv/bin/python scripts/validate_raw_jsonl.py data/raw/vietjack_geography_qa.jsonl.gz
+.venv/bin/python Pipeline/Utils/validate_raw_jsonl.py data/raw/vietjack_geography_qa.jsonl.gz
 ```
 
 ### Parse raw HTML to QA JSONL
 
 ```bash
 mkdir -p data/parsed
-.venv/bin/python scripts/parse_vietjack_geography_qa.py \
+.venv/bin/python Pipeline/Extract/parse_vietjack_geography_qa.py \
   data/raw/vietjack_geography_qa.jsonl.gz \
   data/parsed/vietjack_geography_qa.jsonl.gz
 ```
@@ -299,7 +314,7 @@ gzip -cd data/parsed/vietjack_geography_qa.jsonl.gz \
 
 ```bash
 mkdir -p data/sft
-.venv/bin/python scripts/build_sft_from_geography_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_geography_qa.py \
   data/parsed/vietjack_geography_qa.jsonl.gz \
   data/sft/vietjack_geography_qa_sft.jsonl.gz
 ```
@@ -334,7 +349,7 @@ SFT schema:
 If you only want the answer letter without explanation:
 
 ```bash
-.venv/bin/python scripts/build_sft_from_geography_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_geography_qa.py \
   data/parsed/vietjack_geography_qa.jsonl.gz \
   data/sft/vietjack_geography_qa_sft_no_explanation.jsonl.gz \
   --no-explanation
@@ -343,7 +358,7 @@ If you only want the answer letter without explanation:
 For audit/checking, keep questions even when `answer` is missing:
 
 ```bash
-.venv/bin/python scripts/build_sft_from_geography_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_geography_qa.py \
   data/parsed/vietjack_geography_qa.jsonl.gz \
   data/sft/vietjack_geography_qa_sft_audit.jsonl.gz \
   --include-unanswered
@@ -416,7 +431,7 @@ Parse raw HTML to QA JSONL:
 
 ```bash
 mkdir -p data/parsed
-.venv/bin/python scripts/parse_vietjack_history_qa.py \
+.venv/bin/python Pipeline/Extract/parse_vietjack_history_qa.py \
   data/raw/vietjack_history_qa.jsonl.gz \
   data/parsed/vietjack_history_qa.jsonl.gz
 ```
@@ -425,7 +440,7 @@ Build SFT JSONL:
 
 ```bash
 mkdir -p data/sft
-.venv/bin/python scripts/build_sft_from_history_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_history_qa.py \
   data/parsed/vietjack_history_qa.jsonl.gz \
   data/sft/vietjack_history_qa_sft.jsonl.gz
 ```
@@ -433,7 +448,7 @@ mkdir -p data/sft
 For audit/checking, keep questions even when `answer` is missing:
 
 ```bash
-.venv/bin/python scripts/build_sft_from_history_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_history_qa.py \
   data/parsed/vietjack_history_qa.jsonl.gz \
   data/sft/vietjack_history_qa_sft_audit.jsonl.gz \
   --include-unanswered
@@ -499,7 +514,7 @@ Parse raw HTML to QA JSONL:
 
 ```bash
 mkdir -p data/parsed
-.venv/bin/python scripts/parse_vietjack_physics_qa.py \
+.venv/bin/python Pipeline/Extract/parse_vietjack_physics_qa.py \
   data/raw/vietjack_physics_qa.jsonl.gz \
   data/parsed/vietjack_physics_qa.jsonl.gz
 ```
@@ -508,7 +523,7 @@ Build SFT JSONL:
 
 ```bash
 mkdir -p data/sft
-.venv/bin/python scripts/build_sft_from_physics_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_physics_qa.py \
   data/parsed/vietjack_physics_qa.jsonl.gz \
   data/sft/vietjack_physics_qa_sft.jsonl.gz
 ```
@@ -516,7 +531,7 @@ mkdir -p data/sft
 For audit/checking, keep questions even when `answer` is missing:
 
 ```bash
-.venv/bin/python scripts/build_sft_from_physics_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_physics_qa.py \
   data/parsed/vietjack_physics_qa.jsonl.gz \
   data/sft/vietjack_physics_qa_sft_audit.jsonl.gz \
   --include-unanswered
@@ -558,7 +573,7 @@ Parse raw HTML to QA JSONL:
 
 ```bash
 mkdir -p data/parsed
-.venv/bin/python scripts/parse_vietjack_chemistry_qa.py \
+.venv/bin/python Pipeline/Extract/parse_vietjack_chemistry_qa.py \
   data/raw/vietjack_chemistry_qa.jsonl.gz \
   data/parsed/vietjack_chemistry_qa.jsonl.gz
 ```
@@ -567,7 +582,7 @@ Build SFT JSONL:
 
 ```bash
 mkdir -p data/sft
-.venv/bin/python scripts/build_sft_from_chemistry_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_chemistry_qa.py \
   data/parsed/vietjack_chemistry_qa.jsonl.gz \
   data/sft/vietjack_chemistry_qa_sft.jsonl.gz
 ```
@@ -575,7 +590,7 @@ mkdir -p data/sft
 For audit/checking, keep questions even when `answer` is missing:
 
 ```bash
-.venv/bin/python scripts/build_sft_from_chemistry_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_chemistry_qa.py \
   data/parsed/vietjack_chemistry_qa.jsonl.gz \
   data/sft/vietjack_chemistry_qa_sft_audit.jsonl.gz \
   --include-unanswered
@@ -620,7 +635,7 @@ Parse raw HTML to QA JSONL:
 
 ```bash
 mkdir -p data/parsed
-.venv/bin/python scripts/parse_vietjack_biology_qa.py \
+.venv/bin/python Pipeline/Extract/parse_vietjack_biology_qa.py \
   data/raw/vietjack_biology_qa.jsonl.gz \
   data/parsed/vietjack_biology_qa.jsonl.gz
 ```
@@ -629,7 +644,7 @@ Build SFT JSONL:
 
 ```bash
 mkdir -p data/sft
-.venv/bin/python scripts/build_sft_from_biology_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_biology_qa.py \
   data/parsed/vietjack_biology_qa.jsonl.gz \
   data/sft/vietjack_biology_qa_sft.jsonl.gz
 ```
@@ -637,7 +652,7 @@ mkdir -p data/sft
 For audit/checking, keep questions even when `answer` is missing:
 
 ```bash
-.venv/bin/python scripts/build_sft_from_biology_qa.py \
+.venv/bin/python Pipeline/Transform/build_sft_from_biology_qa.py \
   data/parsed/vietjack_biology_qa.jsonl.gz \
   data/sft/vietjack_biology_qa_sft_audit.jsonl.gz \
   --include-unanswered
